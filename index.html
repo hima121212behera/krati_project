@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HeritageAR: Immersive India</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.3.0/model-viewer.min.js"></script>
+
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+
+    <style>
+        /* --- 1. ADVANCED CSS VARIABLES & RESET --- */
+        :root {
+            --primary: #e67e22; /* Heritage Saffron */
+            --accent: #2c3e50; /* Deep Slate */
+            --glass-bg: rgba(255, 255, 255, 0.15);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --glass-blur: 12px;
+            --text-main: #ffffff;
+            --text-muted: #e0e0e0;
+            --radius-lg: 24px;
+            --radius-md: 12px;
+            --shadow-soft: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+            --anim-speed: 0.4s;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #1a1a1a 0%, #2d3436 100%);
+            color: var(--text-main);
+            height: 100vh;
+            overflow: hidden; /* App-like feel */
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- 2. LAYOUT GRID --- */
+        #app-container {
+            display: grid;
+            grid-template-columns: 350px 1fr; /* Sidebar | 3D Viewer */
+            height: 100%;
+            width: 100%;
+        }
+
+        /* --- 3. GLASSMORPHISM SIDEBAR --- */
+        aside {
+            background: var(--glass-bg);
+            backdrop-filter: blur(var(--glass-blur));
+            -webkit-backdrop-filter: blur(var(--glass-blur));
+            border-right: 1px solid var(--glass-border);
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            z-index: 10;
+            box-shadow: var(--shadow-soft);
+        }
+
+        header h1 {
+            font-family: 'Cinzel', serif;
+            font-size: 2rem;
+            background: linear-gradient(to right, #ff9966, #ff5e62);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        header p { color: var(--text-muted); font-size: 0.9rem; letter-spacing: 1px; }
+
+        /* --- 4. DYNAMIC LIST --- */
+        #site-list {
+            margin-top: 2rem;
+            overflow-y: auto;
+            flex-grow: 1;
+            padding-right: 10px;
+        }
+
+        /* Custom Scrollbar */
+        #site-list::-webkit-scrollbar { width: 6px; }
+        #site-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
+
+        .site-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid transparent;
+            border-radius: var(--radius-md);
+            padding: 1rem;
+            margin-bottom: 1rem;
+            cursor: pointer;
+            transition: all var(--anim-speed) cubic-bezier(0.165, 0.84, 0.44, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .site-card:hover { background: rgba(255, 255, 255, 0.1); transform: translateY(-2px); }
+        
+        .site-card.active {
+            background: linear-gradient(135deg, rgba(230, 126, 34, 0.2) 0%, rgba(230, 126, 34, 0.05) 100%);
+            border-color: var(--primary);
+            box-shadow: 0 0 15px rgba(230, 126, 34, 0.2);
+        }
+
+        .site-card h3 { font-size: 1.1rem; font-weight: 600; margin-bottom: 4px; }
+        .site-card span { font-size: 0.8rem; color: var(--text-muted); display: block; }
+        
+        /* --- 5. 3D VIEWER AREA --- */
+        main {
+            position: relative;
+            background: radial-gradient(circle at center, #2b2b2b 0%, #000000 100%);
+        }
+
+        model-viewer {
+            width: 100%;
+            height: 100%;
+            --poster-color: transparent;
+        }
+
+        /* --- 6. OVERLAY CONTROLS --- */
+        .controls-overlay {
+            position: absolute;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 1rem;
+            z-index: 100;
+        }
+
+        .btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 30px;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 15px rgba(230, 126, 34, 0.4);
+            transition: transform 0.2s;
+        }
+
+        .btn:hover { transform: translateY(-2px) scale(1.05); }
+        .btn.secondary { background: white; color: black; box-shadow: 0 4px 15px rgba(255,255,255,0.2); }
+
+        /* Info Panel (Floating) */
+        .info-panel {
+            position: absolute;
+            top: 2rem;
+            right: 2rem;
+            width: 300px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            padding: 1.5rem;
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--glass-border);
+            transform: translateX(120%); /* Hidden by default */
+            transition: transform 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+        }
+
+        .info-panel.visible { transform: translateX(0); }
+        .info-title { font-family: 'Cinzel', serif; font-size: 1.4rem; color: var(--primary); margin-bottom: 1rem; }
+        .info-text { font-size: 0.95rem; line-height: 1.6; color: var(--text-muted); }
+
+        /* Mobile Responsiveness */
+        @media (max-width: 768px) {
+            #app-container { grid-template-columns: 1fr; grid-template-rows: 60vh 1fr; }
+            aside { order: 2; padding: 1rem; border-right: none; border-top: 1px solid var(--glass-border); }
+            main { order: 1; height: 60vh; }
+            .info-panel { 
+                top: auto; bottom: 0; right: 0; left: 0; 
+                width: 100%; border-radius: 24px 24px 0 0; 
+                transform: translateY(100%);
+            }
+            .info-panel.visible { transform: translateY(0); }
+        }
+
+        /* Loading Spinner */
+        .loader {
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 40px; height: 40px;
+            border: 3px solid rgba(255,255,255,0.1);
+            border-radius: 50%;
+            border-top-color: var(--primary);
+            animation: spin 1s ease-in-out infinite;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .loading .loader { opacity: 1; }
+        @keyframes spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <aside>
+        <header>
+            <h1>HeritageAR</h1>
+            <p>PRESERVING INDIA'S LEGACY</p>
+        </header>
+        
+        <div id="site-list">
+            </div>
+    </aside>
+
+    <main id="model-container">
+        <div class="loader"></div>
+        
+        <model-viewer 
+            id="ar-viewer"
+            src=""
+            ios-src=""
+            poster=""
+            alt="Heritage Site 3D Model"
+            shadow-intensity="1.5"
+            camera-controls
+            auto-rotate
+            ar
+            ar-modes="webxr scene-viewer quick-look"
+            loading="lazy"
+            reveal="interaction"
+            environment-image="neutral"
+            exposure="1"
+        >
+        </model-viewer>
+
+        <div class="controls-overlay">
+            <button class="btn" id="btn-ar">
+                <i class="ri-camera-lens-line"></i> View in AR
+            </button>
+            <button class="btn secondary" id="btn-info">
+                <i class="ri-information-line"></i> History
+            </button>
+        </div>
+
+        <div class="info-panel" id="info-panel">
+            <h2 class="info-title" id="panel-title">Site Name</h2>
+            <p class="info-text" id="panel-desc">Description goes here.</p>
+            <div style="margin-top: 1rem; font-size: 0.8rem; color: #888;">
+                <i class="ri-wifi-line"></i> Low Bandwidth Mode Active
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+    /**
+     * Professional JS Architecture
+     * Uses Classes for State Management and Data Handling
+     */
+
+    // 1. DATA LAYER (Simulating API)
+    const MOCK_API_DATA = [
+        {
+            id: 101,
+            name: "Taj Mahal",
+            location: "Agra, Uttar Pradesh",
+            model: "https://modelviewer.dev/shared-assets/models/Astronaut.glb", // Placeholder
+            desc: "An immense mausoleum of white marble, built in Agra between 1631 and 1648 by order of the Mughal emperor Shah Jahan. It represents the zenith of Mughal architecture."
+        },
+        {
+            id: 102,
+            name: "Konark Sun Temple",
+            location: "Konark, Odisha",
+            model: "https://modelviewer.dev/shared-assets/models/glTF-Sample-Models/2.0/DamagedHelmet/glTF-Binary/DamagedHelmet.glb", // Placeholder
+            desc: "A 13th-century Sun Temple designed as a gigantic chariot of the Sun God, Surya, with twelve pairs of famously ornamented wheels dragged by seven horses."
+        },
+        {
+            id: 103,
+            name: "Hampi Chariot",
+            location: "Vijayanagara, Karnataka",
+            model: "https://modelviewer.dev/shared-assets/models/Astronaut.glb", // Placeholder
+            desc: "The Stone Chariot is a shrine dedicated to Garuda. It is an iconic symbol of the Vijayanagara Empire and demonstrates the artistic excellence of the era."
+        }
+    ];
+
+    // 2. APP CONTROLLER CLASS
+    class HeritageApp {
+        constructor() {
+            this.state = {
+                sites: [],
+                currentSite: null,
+                isInfoOpen: false
+            };
+            
+            // DOM Elements
+            this.dom = {
+                list: document.getElementById('site-list'),
+                viewer: document.getElementById('ar-viewer'),
+                container: document.getElementById('model-container'),
+                panel: document.getElementById('info-panel'),
+                panelTitle: document.getElementById('panel-title'),
+                panelDesc: document.getElementById('panel-desc'),
+                btnInfo: document.getElementById('btn-info'),
+                btnAR: document.getElementById('btn-ar')
+            };
+
+            this.init();
+        }
+
+        async init() {
+            // Simulate Data Fetching
+            await this.fetchData();
+            this.renderList();
+            this.loadSite(this.state.sites[0]); // Load first site
+            this.attachEvents();
+        }
+
+        async fetchData() {
+            // In a real app: const res = await fetch('/api/sites');
+            // Here we use our mock data
+            return new Promise(resolve => {
+                setTimeout(() => {
+                    this.state.sites = MOCK_API_DATA;
+                    resolve();
+                }, 500); // Simulate network delay
+            });
+        }
+
+        renderList() {
+            this.dom.list.innerHTML = '';
+            this.state.sites.forEach(site => {
+                const card = document.createElement('div');
+                card.className = 'site-card';
+                card.innerHTML = `
+                    <h3>${site.name}</h3>
+                    <span><i class="ri-map-pin-line"></i> ${site.location}</span>
+                `;
+                card.onclick = () => this.loadSite(site);
+                
+                // Store reference for styling active state
+                site.element = card; 
+                this.dom.list.appendChild(card);
+            });
+        }
+
+        loadSite(site) {
+            // 1. Update State
+            this.state.currentSite = site;
+
+            // 2. UI Updates (Active Class)
+            this.state.sites.forEach(s => s.element.classList.remove('active'));
+            site.element.classList.add('active');
+
+            // 3. Update 3D Viewer with Loading State
+            this.dom.container.classList.add('loading');
+            
+            // Artificial delay to show smooth transition logic or wait for model
+            setTimeout(() => {
+                this.dom.viewer.src = site.model;
+                this.dom.container.classList.remove('loading');
+            }, 300);
+
+            // 4. Update Info Panel Data
+            this.dom.panelTitle.innerText = site.name;
+            this.dom.panelDesc.innerText = site.desc;
+        }
+
+        toggleInfo() {
+            this.state.isInfoOpen = !this.state.isInfoOpen;
+            if (this.state.isInfoOpen) {
+                this.dom.panel.classList.add('visible');
+            } else {
+                this.dom.panel.classList.remove('visible');
+            }
+        }
+
+        activateAR() {
+            // Trigger the model-viewer's built-in AR functionality
+            this.dom.viewer.activateAR();
+        }
+
+        attachEvents() {
+            this.dom.btnInfo.addEventListener('click', () => this.toggleInfo());
+            this.dom.btnAR.addEventListener('click', () => this.activateAR());
+            
+            // Close info panel if clicking outside (on the viewer)
+            this.dom.viewer.addEventListener('click', () => {
+                if(this.state.isInfoOpen) this.toggleInfo();
+            });
+        }
+    }
+
+    // 3. INITIALIZE
+    document.addEventListener('DOMContentLoaded', () => {
+        const app = new HeritageApp();
+    });
+
+</script>
+
+</body>
+</html>
